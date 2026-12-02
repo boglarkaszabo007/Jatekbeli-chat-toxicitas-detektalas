@@ -1,0 +1,23 @@
+git reset models/
+
+# Mentett modellek és nagy súlyfájlok
+models/
+*.pt
+*.pth
+*.safetensors
+*.bin
+
+# Python és virtuális környezet
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Jupyter / VS Code / rendszerfájlok
+.ipynb_checkpoints/
+.vscode/
+.DS_Store
+Thumbs.db
