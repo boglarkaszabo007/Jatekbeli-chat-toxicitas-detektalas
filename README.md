@@ -57,8 +57,9 @@ A futtatások **PyTorch** és **Hugging Face `transformers`** (`distilbert-base-
 
 ## Telepítés és futattás
 
-* Ezeket a terminálba kell írni.
- 1.Függőségek telepítése
+Ezeket a terminálba kell írni.
+ 
+*  1.Függőségek telepítése:
     pip install torch transformers pandas scikit-learn
 
 * 2.DistilBERT finomhangolása és mentése (models/distilbert_conda):
