@@ -91,7 +91,7 @@ Ezeket a terminálba kell írni.
 │       └── tokenizer.json
 ├── notebooks/
 └── src/
-├── __pycache__/              # .gitignore-ban kizárva
+    ├── __pycache__/              # .gitignore-ban kizárva
     │   ├── baseline.cpython-314.pyc
     │   ├── data.cpython-314.pyc
     │   ├── dataset.cpython-314.pyc
