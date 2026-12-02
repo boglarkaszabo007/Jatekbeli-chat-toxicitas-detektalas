@@ -72,15 +72,32 @@ Ezeket a terminálba kell írni.
 ## Projektstruktúra
 
 ```text
+```text
 ├── .gitignore
+├── AI_USAGE.md
 ├── README.md
+├── requirements.txt
 ├── data/
+│   ├── CONDA_test.csv
+│   ├── CONDA_train.csv
+│   ├── CONDA_valid.csv
+│   ├── test_split.csv
 │   ├── train_split.csv
-│   ├── val_split.csv
-│   └── test_split.csv
+│   └── val_split.csv
 ├── models/                  # .gitignore-ban kizárva (mentett súlyok)
 │   └── distilbert_conda/
+│       ├── config.json
+│       ├── model.safetensors
+│       ├── tokenizer_config.json
+│       └── tokenizer.json
+├── notebooks/
 └── src/
-    ├── dataset_bert.py      # BertChatDataset osztály
-    ├── train_distilbert.py  # DistilBERT finomhangolás és mentés
-    └── evaluate_test.py     # Kiértékelés a teszthalmazon és hibaminták
+    ├── baseline.py
+    ├── data.py
+    ├── dataset.py
+    ├── dataset_bert.py
+    ├── evaluate_test.py
+    ├── model.py
+    ├── teszt.py
+    ├── train_distilbert.py
+    └── train_lstm.py
