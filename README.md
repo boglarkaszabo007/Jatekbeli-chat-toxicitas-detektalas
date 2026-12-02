@@ -72,7 +72,6 @@ Ezeket a terminálba kell írni.
 ## Projektstruktúra
 
 ```text
-```text
 ├── .gitignore
 ├── AI_USAGE.md
 ├── README.md
@@ -92,6 +91,16 @@ Ezeket a terminálba kell írni.
 │       └── tokenizer.json
 ├── notebooks/
 └── src/
+├── __pycache__/              # .gitignore-ban kizárva
+    │   ├── baseline.cpython-314.pyc
+    │   ├── data.cpython-314.pyc
+    │   ├── dataset.cpython-314.pyc
+    │   ├── dataset_bert.cpython-314.pyc
+    │   ├── evaluate_test.cpython-314.pyc
+    │   ├── model.cpython-314.pyc
+    │   ├── teszt.cpython-314.pyc
+    │   ├── train_distilbert.cpython-314.pyc
+    │   └── train_lstm.cpython-314.pyc
     ├── baseline.py
     ├── data.py
     ├── dataset.py
