@@ -70,5 +70,11 @@ def train_distilbert():
         val_f1 = f1_score(all_labels, all_preds, average='macro')
         print(f"Epoch {epoch+1}/{epochs} kész | Train Loss: {total_loss/len(train_loader):.4f} | Val Macro F1: {val_f1:.4f}\n")
 
+    output_dir = "models/distilbert_conda"
+    model.save_pretrained(output_dir)
+    tokenizer.save_pretrained(output_dir)
+    print(f"Modell és tokenizer elmentve ide: {output_dir}")
+
 if __name__ == "__main__":
     train_distilbert()
+
