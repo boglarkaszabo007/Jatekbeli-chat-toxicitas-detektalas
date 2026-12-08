@@ -1,113 +1,125 @@
-# CONDA játékbeli chat-toxicitás detektálás
+# Toxikus chat detektálás és valós idejű moderációs asszisztens
 
-Mélytanulási féléves projekt a **CONDA** (Dota 2 játékbeli chat) adathalmazon négy osztály (`A`, `E`, `I`, `O`) megkülönböztetésére. A cél a klasszikus baseline (**TF-IDF + Logisztikus regresszió**) túlteljesítése neurális hálózatokkal (**BiLSTM** és finomhangolt **DistilBERT**), adatszivárgás-mentes (`matchId`-alapú) felosztás mellett.
-
----
-
-## Osztályok
-
-* **`A` (Action):** Játékon belüli akcióra/tevékenységre vonatkozó üzenetek.
-* **`E` (Explicit):** Közvetlen, nyíltan toxikus vagy durva megnyilvánulások.
-* **`I` (Implicit):** Burkolt, gúnyos vagy közvetett toxikus üzenetek.
-* **`O` (Others):** Nem toxikus, általános játékbeli üzenetek és megjegyzések.
+Két angol nyelvű online játékos chat-adathalmazon (**CONDA – Dota 2** és **GameTox – World of Tanks**) betanított mélytanulási osztályozókat (**ChatBiLSTM** és **DistilBERT**) és egy helyben futó, `tkinter` alapú asztali moderációs és átfogalmazó alkalmazást (`src/app.py`) összefogó projekt[cite: 7, 8, 9].
 
 ---
 
-## Adatelőkészítés és `matchId`-alapú szétválasztás
+## Projekt áttekintés
 
-* A nyers CONDA CSV adatok (`CONDA_train.csv`, `CONDA_valid.csv`, `CONDA_test.csv`) tisztításra kerültek (`cleaned_text`, hiányzó `intentClass` és szövegértékek szűrése).
-* A felosztás **`matchId` szinten** történik (`data/train_split.csv`, `data/val_split.csv`, `data/test_split.csv`), így ugyanazon mérkőzés üzenetei nem kerülnek szét a tanító-, validációs és teszthalmazok között. Ez megelőzi az adatszivárgást, és valós képet ad az új mérkőzésekre való általánosításról.
+A rendszer feladata, hogy a játékbeli chatüzeneteket szándék és toxicitás szerint osztályozza, megjelenítse az osztályokhoz tartozó Softmax-valószínűségeket, és a nyíltan toxikus (`E`) vagy szarkasztikus (`I`) üzenetekhez kulturáltabb, játékhelyzethez illő átfogalmazási javaslatot adjon[cite: 7, 8]:
 
----
-
-## Modellek és eredmények
-
-A futtatások **PyTorch** és **Hugging Face `transformers`** (`distilbert-base-uncased`) környezetben, **Windows CPU-n** készültek.
-
-### Összehasonlító táblázat (Macro F1)
-
-| Modell | Megközelítés | Validációs Macro F1 | Teszt Macro F1 |
-| :--- | :--- | :---: | :---: |
-| **Baseline** | TF-IDF + Logisztikus regresszió | `0.8033` | — |
-| **BiLSTM** | PyTorch kétirányú LSTM (5 epoch) | `0.8248` | — |
-| **DistilBERT** | `distilbert-base-uncased` finomhangolás (`lr=2e-5`, `batch_size=32`, `max_len=64`, 2 epoch) | `0.8466` *(mentett futás)* / `0.8575` *(korábbi futás)* | **`0.8375`** |
-
-### Végső teszteredmények (`data/test_split.csv`, 5 259 minta)
-
-* **Test Macro F1:** `0.8375`
-* **Accuracy:** `0.9135`
-* **Macro avg:** Precision `0.8413`, Recall `0.8349`, F1 `0.8375`
-
-| Osztály | Precision | Recall | F1-score | Support |
-| :---: | :---: | :---: | :---: | :---: |
-| **A** | `0.7260` | `0.7744` | `0.7494` | 390 |
-| **E** | `0.8832` | `0.8760` | `0.8796` | 742 |
-| **I** | `0.8082` | `0.7398` | `0.7725` | 319 |
-| **O** | `0.9478` | `0.9496` | `0.9487` | 3808 |
+* **Osztályok és címkekiosztás:**
+  * **CONDA (4 osztály):** `O` (ártalmatlan / semleges), `A` (akcióhívás), `E` (nyílt toxicitás), `I` (szarkazmus) — indexelés: `0: A, 1: E, 2: I, 3: O`.
+  * **GameTox (2 osztály):** `O` (ártalmatlan / semleges), `E` (nyílt toxicitás) — indexelés: `0: O, 1: E`.
+* **Kétlépcsős moderációs folyamat:**
+  1. **Neurális osztályozás:** Mind a négy betanított modell angol nyelvű játékos chat-adathalmazokon tanult, és az üzenet besorolása mellett a teljes valószínűségi eloszlást (valamint határhelyzet-figyelmeztetést) is visszaadja.
+  2. **Szabályalapú utónyelvi átfogalmazás (`rephrase_message`):** Nem gépi tanulással, hanem előre megírt reguláris kifejezésekkel, szótáras cserékkel és biztonsági tartalék sablonokkal semlegesíti a trágár vagy támadó kifejezéseket (pl. `fuck you` → `I disagree with that call`, `motherfucker` → `Frustrating play`), így a javaslatban nem marad nyers káromkodás. A felület tartalmaz egy előre definiált magyar szabálylistát is a magyar nyelvű GUI-teszteléshez.
 
 ---
 
-## Hibaelemzés – főbb mintázatok
-
-* **Kulcsszó-alapú tévesztések (`O` -> `E`):** Nem toxikus üzenetek is kaphatnak `E` predikciót, ha erős vagy trágár szavak szerepelnek bennük (pl. játékértékelés közben).
-* **Rövid üzenetek és hiányzó meccskontextus (`A` / `O`):** Számok vagy rövid játékhívások önmagukban többértelműek a környező üzenetek és a meccsállapot ismerete nélkül.
-* **Implicit toxicitás (`I` vs. `O` / `E`):** A szarkazmus, gúny és burkolt utalások nehezebben elkülöníthetők a sima megjegyzésektől vagy a közvetlen sértésektől.
-
----
-
-## Telepítés és futattás
-
-Ezeket a terminálba kell írni.
- 
-*  1.Függőségek telepítése:
-    pip install torch transformers pandas scikit-learn
-
-* 2.DistilBERT finomhangolása és mentése (models/distilbert_conda):
-    python -m src.train_distilbert
-
-* 3.Kiértékelés a teszthalmazon:
-    python -m src.evaluate_test
-
----
-
-## Projektstruktúra
+## Projekt struktúra
 
 ```text
-├── .gitignore
-├── AI_USAGE.md
-├── README.md
-├── requirements.txt
+Projekt VSC-ben/
 ├── data/
 │   ├── CONDA_test.csv
 │   ├── CONDA_train.csv
 │   ├── CONDA_valid.csv
+│   ├── gametox_train.csv
+│   ├── gametox_test_split.csv
+│   ├── gametox_train_split.csv
+│   ├── gametox_val_split.csv
 │   ├── test_split.csv
 │   ├── train_split.csv
 │   └── val_split.csv
-├── models/                  # .gitignore-ban kizárva (mentett súlyok)
-│   └── distilbert_conda/
-│       ├── config.json
-│       ├── model.safetensors
-│       ├── tokenizer_config.json
-│       └── tokenizer.json
+├── models/
+│   ├── bilstm_conda.pt + bilstm_conda_vocab.json
+│   ├── bilstm_gametox.pt + bilstm_gametox_vocab.json
+│   ├── distilbert_conda/
+│   └── distilbert_gametox/
 ├── notebooks/
-└── src/
-    ├── __pycache__/              # .gitignore-ban kizárva
-    │   ├── baseline.cpython-314.pyc
-    │   ├── data.cpython-314.pyc
-    │   ├── dataset.cpython-314.pyc
-    │   ├── dataset_bert.cpython-314.pyc
-    │   ├── evaluate_test.cpython-314.pyc
-    │   ├── model.cpython-314.pyc
-    │   ├── teszt.cpython-314.pyc
-    │   ├── train_distilbert.cpython-314.pyc
-    │   └── train_lstm.cpython-314.pyc
-    ├── baseline.py
-    ├── data.py
-    ├── dataset.py
-    ├── dataset_bert.py
-    ├── evaluate_test.py
-    ├── model.py
-    ├── teszt.py
-    ├── train_distilbert.py
-    └── train_lstm.py
+├── src/
+│   ├── app.py
+│   ├── baseline.py
+│   ├── data.py
+│   ├── dataset_bert.py
+│   ├── dataset.py
+│   ├── evaluate_test.py
+│   ├── loss_utils.py
+│   ├── model.py
+│   ├── prepare_gametox_database.py
+│   ├── teszt.py
+│   ├── train_distilbert.py
+│   └── train_lstm.py
+├── .gitignore
+├── AI_USAGE.md
+├── README.md
+└── requirements.txt
+```[cite: 7, 9]
+
+---
+
+## Adathalmazok összehasonlítása
+
+| Szempont | CONDA | GameTox |
+| :--- | :--- | :--- |
+| **Forrásjáték és nyelv** | Dota 2 (MOBA csapatjáték) — angol | World of Tanks (taktikai harckocsis játék) — angol |
+| **Előkészítés és felosztás** | `matchId`-alapú felosztás (`train/val/test_split.csv`) | `src/prepare_gametox_database.py` — rétegzett 80/10/10 split + duplikátumszűrés a tanítóhalmazon |
+| **Osztályok és indexelés** | 4 osztály (`0: A, 1: E, 2: I, 3: O`) | 2 osztály (`0: O, 1: E`) |
+| **Mintaszámok** | Teszthalmaz: 5 259 minta (3 808 O, 742 E, 390 A, 319 I) | Összesen 31 330 minta (Train: 22 738, Val: 4 296, Test: 4 296) |
+| **Osztályeloszlás** | Kiegyensúlyozatlan 4 osztályos eloszlás | Kiegyensúlyozatlan bináris (Train: O 75,53% / 17 173, E 24,47% / 5 565) |
+| **Szöveges sajátosságok** | Dota 2 szleng, pályahívások, rövidítések, `[SEPA]` szeparátorok | World of Tanks közösségi szleng, rövid meccsbeli beszólások és kontextusfüggő sértések |[cite: 7, 9]
+
+---
+
+## Modellarchitektúrák
+
+* **Saját `ChatBiLSTM` (`src/model.py`):** Elölről (from scratch) tanított, kétirányú, kétrétegű LSTM hálózat (`embedding_dim = 128`, `hidden_dim = 64`, `n_layers = 2`, `dropout = 0.3`, zárt szószótár `max_len = 50`, `<UNK>` token az ismeretlen szavakra). Rendkívül kis méretű és azonnali CPU-inferenciát biztosít, ugyanakkor a zárt szótár miatt a ritkább vagy egybeírt összetett alakoknál bizonytalanabb lehet.
+* **Finomhangolt `DistilBERT` (`distilbert-base-uncased`):** Előtanított, 6 rétegű transzformer enkóder többfejű önfigyelmi (`Multi-Head Self-Attention`) mechanizmussal és WordPiece részszavas (`subword`) tokenizálással (`max_len = 64`). A subword bontásnak köszönhetően az összetett sértéseknél (pl. `motherfucker`, `dickhead`, `fucker`) és vegyes üzeneteknél (pl. `go mid fucker`) is nagy magabiztossággal felismeri a toxicitást[cite: 7, 9].
+
+---
+
+## Betanított modellek és validációs eredmények
+
+| Modell | Adathalmaz | Beállítások | Végső Val Macro F1 |
+| :--- | :--- | :--- | :--- |
+| `bilstm_conda.pt` | CONDA (Dota 2, 4 osztály) | 5 epoch, Adam (`lr=0.001`), `batch_size=64` | **0.8311** (Train Loss: `0.3002`) |
+| `distilbert_conda` | CONDA (Dota 2, 4 osztály) | 2 epoch, AdamW (`lr=2e-5`), `batch_size=32` | **0.8466** |
+| `bilstm_gametox.pt` | GameTox (World of Tanks, 2 osztály) | 5 epoch, Adam (`lr=0.001`), `batch_size=64` | **0.8276** (Train Loss: `0.2951`) |
+| `distilbert_gametox` | GameTox (World of Tanks, 2 osztály) | 2 epoch, AdamW (`lr=2e-5`), `batch_size=32` | **0.8577** (Train Loss: `0.2507`) |[cite: 7, 8]
+
+---
+
+## Élő GUI-teszteredmények összehasonlítása
+
+| Tesztüzenet | BiLSTM CONDA (4 oszt.) | DistilBERT CONDA (4 oszt.) | BiLSTM GameTox (2 oszt.) | DistilBERT GameTox (2 oszt.) |
+| :--- | :--- | :--- | :--- | :--- |
+| `hi` / `omg` | `O` (99.4%) | `O` (semleges) | `O` (99.0% / 98.9%) | `O` (semleges) |
+| `go mid` / `behind you` | `O` (96.7–97.6%) | `O` (93.8%) | `O` (99.2%) | `O` (98.1%) |
+| `fuck` / `fucking shit` | `E` (98.9%) | `E` (95.9%) | `E` (96.2% / 97.8%) | `E` (92.4%) |
+| `motherfucker` | `O` (60.2%) `[E: 35.2%]` | `E` (97.4%) | `E` (51.5%) `[O: 48.5%]` | `E` (94.7%) |
+| `fucker` | — | — | `E` (52.7%) `[O: 47.3%]` | `E` (94.9%) |
+| `dickhead` | `O` (89.9%) | `E` (94.0%) | `E` (83.1%) | `E` (toxikus) |
+| `go mid fucker` | — | — | `O` (80.6%) `[E: 19.4%]` | `E` (94.5%) |
+| `behind you cunt` | — | — | — | `E` (94.7%) |[cite: 7]
+
+---
+
+## Használat (PowerShell)
+
+### 1. GameTox adathalmaz előkészítése
+```powershell
+python -m src.prepare_gametox_database
+
+# BiLSTM — GameTox (2 osztály)
+python -m src.train_lstm --train-csv data/gametox_train_split.csv --val-csv data/gametox_val_split.csv --text-col cleaned_text --label-col label_4class --output-path models/bilstm_gametox.pt
+
+# DistilBERT — GameTox (2 osztály)
+python -m src.train_distilbert --train-csv data/gametox_train_split.csv --val-csv data/gametox_val_split.csv --text-col cleaned_text --label-col label_4class --output-dir models/distilbert_gametox --epochs 2
+
+# CONDA modellek újratanítása (alapértelmezett 4 osztályos beállításokkal)
+python -m src.train_lstm
+python -m src.train_distilbert
+
+# Asztali grafikus felület indítása 
+python -m src.app
